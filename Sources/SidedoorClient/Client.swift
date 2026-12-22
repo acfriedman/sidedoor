@@ -42,10 +42,12 @@ public struct Client: Sendable {
 
     /// Sends a command and waits for the answer.
     ///
-    /// - Parameter command: The command.
+    /// - Parameters:
+    ///   - command: The command.
+    ///   - store: The name of the store to use, or `nil` to let the entities decide.
     /// - Returns: The answer, which may be a refusal.
     /// - Throws: ``Failure`` when the app isn't running or doesn't answer in time.
-    public func ask(_ command: Command) async throws -> Reply {
+    public func ask(_ command: Command, in store: String? = nil) async throws -> Reply {
         guard let port = NWEndpoint.Port(rawValue: session.port) else {
             throw Failure(message: "the session file names no port")
         }
@@ -66,7 +68,7 @@ public struct Client: Sendable {
             throw Failure(message: "the app isn't running; launch the app and try again")
         }
         do {
-            try await line.send(Request(token: session.token, command: command, expires: expires))
+            try await line.send(Request(token: session.token, command: command, store: store, expires: expires))
             return try await line.receive(Reply.self)
         } catch let error as DecodingError {
             throw Failure(

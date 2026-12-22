@@ -18,7 +18,7 @@ struct FetchTests {
     @Test func `overview counts objects`() async throws {
         let fixture = try Fixture()
         try await fixture.apply(Self.tasks)
-        guard case let .overview(overview) = await fixture.store.answer(.overview) else {
+        guard case let .overview(stores) = await fixture.store.answer(.overview), let overview = stores.first else {
             Issue.record("no overview")
             return
         }
@@ -27,7 +27,8 @@ struct FetchTests {
             .init(name: "List", count: 1),
             .init(name: "Task", count: 3)
         ])
-        #expect(!overview.viewContextMergesSaves)
+        #expect(overview.name == "Fixture")
+        #expect(overview.viewContextMergesSaves == false)
     }
 
     /// An entity's description covers types, defaults, and both ends of a relationship.

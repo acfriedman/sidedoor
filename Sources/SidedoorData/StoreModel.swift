@@ -9,20 +9,21 @@
         /// - Returns: The overview.
         /// - Throws: An error from Core Data while counting.
         func overview() async throws -> Overview {
-            let context = container.newBackgroundContext()
+            let context = coordinator.newContext()
             let entities = try await context.perform {
-                try container.managedObjectModel.entities.compactMap(\.name).sorted().map { name in
+                try coordinator.managedObjectModel.entities.compactMap(\.name).sorted().map { name in
                     try Overview.Entity(
                         name: name,
                         count: context.count(for: NSFetchRequest<NSManagedObject>(entityName: name))
                     )
                 }
             }
-            let view = container.viewContext
+            let view = viewContext
             return await Overview(
+                name: name,
                 entities: entities,
-                stores: container.persistentStoreCoordinator.persistentStores.compactMap(\.url?.path),
-                viewContextMergesSaves: view.perform { view.automaticallyMergesChangesFromParent }
+                files: coordinator.persistentStores.compactMap(\.url?.path),
+                viewContextMergesSaves: view?.perform { view?.automaticallyMergesChangesFromParent }
             )
         }
 
@@ -32,7 +33,7 @@
         /// - Returns: The description.
         /// - Throws: ``Refusal`` when the model has no such entity.
         func detail(_ name: String) throws -> EntityDetail {
-            let entity = try container.managedObjectModel.entity(named: name)
+            let entity = try coordinator.managedObjectModel.entity(named: name)
             return EntityDetail(
                 name: name,
                 isAbstract: entity.isAbstract,

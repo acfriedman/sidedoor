@@ -7,6 +7,8 @@
         public var token: String
         /// What to do.
         public var command: Command
+        /// The name of the store to use, or `nil` to let the entities decide.
+        public var store: String?
         /// When the asker stops waiting.
         ///
         /// A suspended app reads the request only once the app is back in front, perhaps minutes later, and a
@@ -18,17 +20,19 @@
         /// - Parameters:
         ///   - token: The secret from the app's session file.
         ///   - command: What to do.
+        ///   - store: The name of the store to use, or `nil` to let the entities decide.
         ///   - expires: When the asker stops waiting.
-        public init(token: String, command: Command, expires: Date) {
+        public init(token: String, command: Command, store: String? = nil, expires: Date) {
             self.token = token
             self.command = command
+            self.store = store
             self.expires = expires
         }
     }
 
     /// The things an app can be asked to do with its store.
     public enum Command: Codable, Hashable, Sendable {
-        /// List the model's entities, each with its object count.
+        /// List each store's entities with their object counts.
         case overview
         /// Describe one entity's attributes and relationships.
         case describe(entity: String)
@@ -66,8 +70,8 @@
 
     /// What the app answers.
     public enum Reply: Codable, Hashable, Sendable {
-        /// The answer to ``Command/overview``.
-        case overview(Overview)
+        /// The answer to ``Command/overview``, one for each store.
+        case overview([Overview])
         /// The answer to ``Command/describe(entity:)``.
         case entity(EntityDetail)
         /// The answer to ``Command/fetch(_:)``.

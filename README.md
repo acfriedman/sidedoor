@@ -37,6 +37,14 @@ without a relaunch. Sidedoor works from the app's model, so no entity needs code
 
 `open` does nothing in a release build or on a device, and a device build leaves the code out altogether.
 
+An app with several stores opens each one. An app that builds contexts without a container opens the coordinator
+and names the store:
+
+```swift
+Sidedoor.open(bookmarks)
+Sidedoor.open(historyCoordinator, as: "History")
+```
+
 If the app's sync writes with a specially configured context, pass one, so changes get the same merge policy:
 
 ```swift
@@ -71,7 +79,11 @@ or none are:
 - **Dates** are ISO 8601, **binary data** is base64, and a **decimal** can be a string to keep every digit.
 - **Mistakes are refused** with a reason: a misspelled key, a value of the wrong type, a missing required
   attribute, or a predicate that matches nothing.
-- **`apply` answers once the view context has merged the save**, so a UI check can follow at once.
+- **`apply` answers once the app has merged the save and redrawn**, so a UI check can follow at once. Animations
+  and work the app does off the main queue may still be running.
+
+With several stores open, the entity decides which store a command goes to. `--store` picks one when two stores
+have an entity of the same name. One `apply` changes one store.
 
 `sidedoor help` lists every option.
 
@@ -86,9 +98,9 @@ through the UI. The app must be running in the foreground of a simulator. SIDEDO
 
 ## Limits
 
-- **The view context has to merge.** Screens update only if the app sets
-  `automaticallyMergesChangesFromParent` or merges saves itself; `describe` prints which, as
-  `viewContextMergesSaves`.
+- **The app's contexts have to merge.** Screens update only if the app sets
+  `automaticallyMergesChangesFromParent` or merges saves itself. For a container, `describe` prints whether the
+  view context merges by itself, as `viewContextMergesSaves`.
 - **Changes are ordinary saves.** An app whose sync uses batch inserts takes another path to the screen,
   through persistent history, which an ordinary save doesn't exercise.
 - **The app has to be in the foreground.** iOS suspends a background app, and the command gives up after

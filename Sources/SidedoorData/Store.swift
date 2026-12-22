@@ -3,27 +3,52 @@
     import SidedoorCatch
     import SidedoorWire
 
-    /// Answers commands against one Core Data container.
+    /// Answers commands against one Core Data store coordinator.
     ///
     /// Reads and writes go through background contexts, as an app's own sync does, so saves are validated and
     /// reach the view context by whatever route the app has set up.
     public struct Store: Sendable {
-        /// The app's container.
-        let container: NSPersistentContainer
+        /// What the command line calls the store.
+        public let name: String
+        /// The app's coordinator, which every context the app reads or writes with shares.
+        let coordinator: NSPersistentStoreCoordinator
+        /// The container's view context, or `nil` when the app gave a coordinator alone.
+        let viewContext: NSManagedObjectContext?
         /// Makes the context each `apply` writes with.
         let makeContext: @Sendable () -> NSManagedObjectContext
 
-        /// Creates a store.
+        /// Creates a store from a container.
         ///
         /// - Parameters:
         ///   - container: The app's container.
+        ///   - name: What the command line calls the store, or `nil` for the container's name.
         ///   - makeContext: Makes a new context for each `apply`, or `nil` for the container's own.
         public init(
             _ container: NSPersistentContainer,
+            as name: String? = nil,
             writingWith makeContext: (@Sendable () -> NSManagedObjectContext)? = nil
         ) {
-            self.container = container
+            self.name = name ?? container.name
+            coordinator = container.persistentStoreCoordinator
+            viewContext = container.viewContext
             self.makeContext = makeContext ?? { container.newBackgroundContext() }
+        }
+
+        /// Creates a store from a coordinator, for an app that builds its contexts without a container.
+        ///
+        /// - Parameters:
+        ///   - coordinator: The app's coordinator.
+        ///   - name: What the command line calls the store.
+        ///   - makeContext: Makes a new context for each `apply`, or `nil` for a plain one.
+        public init(
+            _ coordinator: NSPersistentStoreCoordinator,
+            as name: String,
+            writingWith makeContext: (@Sendable () -> NSManagedObjectContext)? = nil
+        ) {
+            self.name = name
+            self.coordinator = coordinator
+            viewContext = nil
+            self.makeContext = makeContext ?? { coordinator.newContext() }
         }
 
         /// Carries out a command.
@@ -33,7 +58,7 @@
         public func answer(_ command: Command) async -> Reply {
             do {
                 switch command {
-                case .overview: return try await .overview(overview())
+                case .overview: return try await .overview([overview()])
                 case let .describe(entity): return try .entity(detail(entity))
                 case let .fetch(query): return try await .page(fetch(query))
                 case let .apply(changes): return try await .applied(apply(changes))
@@ -49,9 +74,9 @@
         /// - Returns: The objects, and how many match in all.
         /// - Throws: ``Refusal`` for an unknown entity, or an error from Core Data.
         private func fetch(_ query: Query) async throws -> Page {
-            let context = container.newBackgroundContext()
+            let context = coordinator.newContext()
             return try await context.perform {
-                let entity = try container.managedObjectModel.entity(named: query.entity)
+                let entity = try coordinator.managedObjectModel.entity(named: query.entity)
                 guard query.limit > 0 else { throw Refusal("the limit has to be 1 or more, not \(query.limit)") }
                 let sort = query.sort.map { key in
                     NSSortDescriptor(
@@ -84,7 +109,7 @@
                     throw Refusal("the context from `writingWith` already has unsaved changes; return a new context")
                 }
                 do {
-                    var changer = Changer(context: context, model: container.managedObjectModel)
+                    var changer = Changer(context: context, model: coordinator.managedObjectModel)
                     let applied = try changer.make(changes)
                     try context.save()
                     return applied
@@ -95,10 +120,21 @@
                     throw refusal
                 }
             }
-            // An automatic merge is queued on the view context by the save, so a turn in that queue means the
-            // merge is done and the screens have heard about the change when the answer arrives.
-            await container.viewContext.perform {}
+            // The save has queued the merge into each main-queue context, whether Core Data merges by itself or
+            // the app does on hearing of the save. Once the main queue settles, the screens have redrawn too.
+            await MainQueue.settle()
             return applied
+        }
+    }
+
+    extension NSPersistentStoreCoordinator {
+        /// Makes a background context on the coordinator.
+        ///
+        /// - Returns: The context.
+        func newContext() -> NSManagedObjectContext {
+            let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+            context.persistentStoreCoordinator = self
+            return context
         }
     }
 

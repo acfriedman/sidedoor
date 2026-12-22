@@ -1,7 +1,7 @@
 #if targetEnvironment(simulator) || os(macOS)
     import Foundation
 
-    /// The app's model at a glance.
+    /// One store at a glance.
     public struct Overview: Codable, Hashable, Sendable {
         /// One entity and how much of it there is.
         public struct Entity: Codable, Hashable, Sendable {
@@ -21,24 +21,29 @@
             }
         }
 
+        /// What the command line calls the store.
+        public var name: String
         /// Every entity, by name.
         public var entities: [Entity]
-        /// Where the container's store files are.
-        public var stores: [String]
+        /// Where the store's files are.
+        public var files: [String]
         /// Whether the view context merges other contexts' saves by itself.
         ///
-        /// When `false`, screens change only if the app merges saves in its own code.
-        public var viewContextMergesSaves: Bool
+        /// When `false`, screens change only if the app merges saves in its own code. The value is `nil` for a
+        /// store opened from a coordinator, where only the app knows its contexts.
+        public var viewContextMergesSaves: Bool?
 
         /// Creates an overview.
         ///
         /// - Parameters:
+        ///   - name: What the command line calls the store.
         ///   - entities: Every entity, by name.
-        ///   - stores: Where the container's store files are.
+        ///   - files: Where the store's files are.
         ///   - viewContextMergesSaves: Whether the view context merges other contexts' saves by itself.
-        public init(entities: [Entity], stores: [String], viewContextMergesSaves: Bool) {
+        public init(name: String, entities: [Entity], files: [String], viewContextMergesSaves: Bool?) {
+            self.name = name
             self.entities = entities
-            self.stores = stores
+            self.files = files
             self.viewContextMergesSaves = viewContextMergesSaves
         }
     }

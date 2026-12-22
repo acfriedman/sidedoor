@@ -22,7 +22,9 @@
                 return
             }
             let error = error as NSError
-            let details = error.userInfo[NSDetailedErrorsKey] as? [NSError] ?? [error]
+            // The value of Core Data's `NSDetailedErrorsKey`, spelled out because Foundation exports a constant of the
+            // same name with another value, and an app that links Foundation first gets that one.
+            let details = error.userInfo["NSDetailedErrors"] as? [NSError] ?? [error]
             message = details.map(Self.reason).joined(separator: "\n")
         }
 

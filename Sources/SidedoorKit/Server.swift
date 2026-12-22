@@ -15,14 +15,14 @@
         private let listener: NWListener
         /// The secret each request has to carry.
         private let token: String
-        /// Answers a command.
-        private let answer: @Sendable (Command) async -> Reply
+        /// Answers a request.
+        private let answer: @Sendable (Request) async -> Reply
 
         /// Creates a server that isn't listening yet.
         ///
-        /// - Parameter answer: Answers a command.
+        /// - Parameter answer: Answers a request whose token has been checked.
         /// - Throws: An error when the system refuses a listener.
-        init(answering answer: @escaping @Sendable (Command) async -> Reply) throws {
+        init(answering answer: @escaping @Sendable (Request) async -> Reply) throws {
             let parameters = NWParameters.tcp
             // Bound to the loopback address, so nothing off this machine can connect.
             parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
@@ -72,7 +72,7 @@
                 guard request.expires > Date() else {
                     return try await line.send(Reply.refused("the request expired before the app read the request"))
                 }
-                try await line.send(answer(request.command))
+                try await line.send(answer(request))
             } catch let error as DecodingError {
                 // Most likely a command line newer or older than the package in the app.
                 try? await line.send(Reply.refused("the app couldn't read the request: \(error)"))

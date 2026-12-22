@@ -11,7 +11,7 @@ usage: sidedoor <command> [options]
 
 Reads and changes the Core Data store of an app running on a simulator, while the app runs.
 
-  describe                List the entities, their object counts, and where the store is.
+  describe                List each store with its entities, their object counts, and its files.
   describe <Entity>       Show an entity's attributes and relationships.
   fetch <Entity>          Print objects. Narrow with --where, --sort and --limit.
   apply <json|file|->     Insert, update and delete objects, saved together or not at all.
@@ -19,6 +19,7 @@ Reads and changes the Core Data store of an app running on a simulator, while th
   --app <bundle id>       The app; or set SIDEDOOR_APP.
   --device <name|udid>    The simulator, `booted` unless given; or set SIDEDOOR_DEVICE.
   --session <file>        Use this session file instead of looking up a simulator app's.
+  --store <name>          The store, needed only when several have the entity.
   --where <predicate>     An NSPredicate, such as 'isDone == NO AND title CONTAINS "milk"'.
   --sort <key>            The key to sort by; -key for descending.
   --limit <count>         The most objects to print, 20 unless given.
@@ -60,8 +61,8 @@ func run(_ arguments: [String]) async -> Int32 {
         let arguments = try Arguments(arguments, environment: ProcessInfo.processInfo.environment)
         // The command is read first, so a mistake in the changes shows without a simulator running.
         let command = try arguments.command()
-        switch try await Client(session: arguments.sessionFile()).ask(command) {
-        case let .overview(overview): try show(overview)
+        switch try await Client(session: arguments.sessionFile()).ask(command, in: arguments.store) {
+        case let .overview(stores): try show(stores)
         case let .entity(entity): try show(entity)
         case let .page(page): try show(page)
         case let .applied(applied): try show(applied)

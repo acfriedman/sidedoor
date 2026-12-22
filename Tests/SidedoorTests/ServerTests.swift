@@ -15,7 +15,8 @@ struct ServerTests {
     ///
     /// - Throws: An error when the fixture, a store or a connection fails, which fails the test.
     @Test func `answers a command`() async throws {
-        let server = try Server(answering: Fixture().store.answer)
+        let store = try Fixture().store
+        let server = try Server { await store.answer($0.command) }
         try await server.start(session: file)
         defer { server.stop() }
         let client = try Client(session: file)

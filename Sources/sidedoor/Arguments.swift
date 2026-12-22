@@ -10,6 +10,8 @@ struct Arguments {
     var device: String
     /// A session file to use in place of a simulator app's own.
     var session: String?
+    /// The name of the store to use.
+    var store: String?
     /// The most objects to fetch.
     var limit = 20
     /// The filter for a fetch.
@@ -39,6 +41,7 @@ struct Arguments {
             case "--app": app = value
             case "--device": device = value
             case "--session": session = value
+            case "--store": store = value
             case "--where": predicate = value
             case "--sort": sort = value
             case "--limit":
