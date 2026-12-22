@@ -1,0 +1,58 @@
+#!/bin/sh
+# Holds each commit to the house style. The formatters fix what they can and the commit carries the
+# fix: SwiftStepdown puts helpers below their callers, then SwiftFormat formats. Then the linters judge:
+# SwiftLint blocks on errors (warnings print but never block), and SwiftLucid blocks on the doc
+# comments and module pages the commit adds or changes. Last, SwiftWhy blocks until the branch's story
+# gives a reason for every declaration it changed (it passes on main). All three run the versions pinned
+# in BuildTools. Enable once per clone with `git config core.hooksPath .githooks`;
+# `git commit --no-verify` skips it.
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+
+# The staged lists live in files, not variables: command substitution strips the NUL separators,
+# which would concatenate every path into one bad argument.
+STAGED=$(mktemp)
+ORDERED=$(mktemp)
+trap 'rm -f "$STAGED" "$ORDERED"' EXIT
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.swift' ':(exclude)BuildTools/' >"$STAGED"
+# A package manifest runs top to bottom, so SwiftStepdown leaves it in the order it's written.
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.swift' ':(exclude)BuildTools/' \
+    ':(exclude)Package.swift' >"$ORDERED"
+
+if [ -s "$ORDERED" ]; then
+    if ! xargs -0 swift run --quiet -c release --package-path BuildTools swiftstepdown <"$ORDERED"; then
+        echo "pre-commit: swiftstepdown reported a problem ordering staged files — check output above." >&2
+    fi
+fi
+
+if [ -s "$STAGED" ]; then
+    if command -v swiftformat >/dev/null 2>&1; then
+        if ! xargs -0 swiftformat --quiet <"$STAGED"; then
+            echo "pre-commit: swiftformat reported a problem formatting staged files — check output above." >&2
+        fi
+    else
+        echo "pre-commit: swiftformat not found (brew install swiftformat) — skipping format" >&2
+    fi
+    xargs -0 git add <"$STAGED"
+
+    if command -v swiftlint >/dev/null 2>&1; then
+        if ! xargs -0 swiftlint lint --quiet <"$STAGED"; then
+            echo "pre-commit: SwiftLint reported blocking errors above — commit aborted." >&2
+            echo "pre-commit: warnings alone don't block; use 'git commit --no-verify' to bypass in a pinch." >&2
+            exit 1
+        fi
+    else
+        echo "pre-commit: swiftlint not found (brew install swiftlint) — skipping lint" >&2
+    fi
+fi
+
+if ! swift run --quiet -c release --package-path BuildTools swiftlucid --staged --include-tests .; then
+    echo "pre-commit: SwiftLucid reported doc errors above — commit aborted." >&2
+    exit 1
+fi
+
+if ! swift run --quiet -c release --package-path BuildTools swiftwhy check Sources; then
+    echo "pre-commit: the branch's story leaves changes without a reason — write the notes above." >&2
+    exit 1
+fi

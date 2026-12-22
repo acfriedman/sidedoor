@@ -1,0 +1,34 @@
+# Style decisions 2026-08-01: defaults on purpose — identifier_name (min 3 chars),
+# line_length (120 warning), and trailing_comma (forbidden) are all deliberate.
+excluded:
+  - .build
+  - BuildTools/.build
+
+# Doc-comment shape gates. SwiftLucid (pinned in BuildTools) is the full doc lint, missing docs
+# included; these catch the shape as you build.
+custom_rules:
+  doc_prose_before_markup:
+    name: "Doc Prose Before Markup"
+    regex: '\n[ \t]*///[ \t]*\n[ \t]*/// (?!- )\S[^\n]*\n(?:[ \t]*///[^\n]*\n)*?[ \t]*/// - (Parameters?|Returns|Throws|Precondition|Important)\b'
+    message: "Deterministic doc order: summary, then the markup block, then notes. Move `- Parameters:`/`- Returns:` up."
+    severity: warning
+  doc_summary_length:
+    name: "Doc Summary Length"
+    regex: '\n(?![ \t]*///)[^\n]*\n([ \t]*)/// (?!- )[^\n]+\n(?:\1/// (?!- )[^\n]+\n){2,}'
+    message: "Doc summary is one paragraph of at most two lines; push the rest below the markup block as notes."
+    severity: warning
+  no_block_doc_comment:
+    name: "Block Doc Comment"
+    regex: '/\*\*'
+    message: "Use /// doc comments, not /** */."
+    severity: error
+  doc_markup_capitalized:
+    name: "Doc Markup Capitalization"
+    regex: '///\s*-\s+(parameter|parameters|returns|throws|note|warning|precondition|postcondition|important|invariant|complexity|seealso)[ :]'
+    message: "Capitalize doc markup keywords: `- Returns:`, not `- returns:`."
+    severity: error
+
+identifier_name:
+  excluded:
+    # `id` is idiomatic Swift (Identifiable).
+    - id

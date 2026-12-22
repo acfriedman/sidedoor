@@ -1,0 +1,11 @@
+# SwiftPM / Xcode build artifacts
+.build/
+# Xcode writes here when the package or the demo is built through xcodebuild.
+build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+
+# macOS
+.DS_Store
+.env
