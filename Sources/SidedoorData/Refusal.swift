@@ -22,10 +22,24 @@
                 return
             }
             let error = error as NSError
+            if let clashes = error.userInfo[NSPersistentStoreSaveConflictsErrorKey] as? [NSConstraintConflict] {
+                message = clashes.map(Self.reason).joined(separator: "\n")
+                return
+            }
             // The value of Core Data's `NSDetailedErrorsKey`, spelled out because Foundation exports a constant of the
             // same name with another value, and an app that links Foundation first gets that one.
             let details = error.userInfo["NSDetailedErrors"] as? [NSError] ?? [error]
             message = details.map(Self.reason).joined(separator: "\n")
+        }
+
+        /// Words a clash over values that have to be unique.
+        ///
+        /// - Parameter clash: The clash.
+        /// - Returns: Such as `another Task already has key 5`.
+        private static func reason(_ clash: NSConstraintConflict) -> String {
+            let entity = (clash.databaseObject ?? clash.conflictingObjects.first)?.entity.name ?? "object"
+            let values = clash.constraintValues.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }
+            return "another \(entity) already has \(values.joined(separator: " and "))"
         }
 
         /// One error's reason, led by the property the error is about when there is one.

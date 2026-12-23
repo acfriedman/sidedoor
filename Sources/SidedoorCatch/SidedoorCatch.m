@@ -30,6 +30,15 @@ NSArray<NSManagedObject *> *SDRFetch(NSManagedObjectContext *context, NSFetchReq
     }
 }
 
+BOOL SDRMatches(NSPredicate *predicate, NSManagedObject *object, NSError **error) {
+    @try {
+        return [predicate evaluateWithObject:object];
+    } @catch (NSException *exception) {
+        if (error) *error = SDRErrorFromException(exception);
+        return NO;
+    }
+}
+
 BOOL SDRSetValue(NSManagedObject *object, id value, NSString *key, NSError **error) {
     @try {
         [object setValue:value forKey:key];

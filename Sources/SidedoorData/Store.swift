@@ -14,6 +14,8 @@
         let coordinator: NSPersistentStoreCoordinator
         /// The container's view context, or `nil` when the app gave a coordinator alone.
         let viewContext: NSManagedObjectContext?
+        /// Which objects an `apply` may write, or `nil` for all.
+        let rules: Rules?
         /// Makes the context each `apply` writes with.
         let makeContext: @Sendable () -> NSManagedObjectContext
 
@@ -22,15 +24,21 @@
         /// - Parameters:
         ///   - container: The app's container.
         ///   - name: What the command line calls the store, or `nil` for the container's name.
+        ///   - allowing: Which objects an `apply` may write: a predicate for each entity, by name, with `"*"` for
+        ///     every entity that has none. `nil` allows every write, and an empty dictionary none.
+        ///   - blocking: Which objects an `apply` may not write, in the same form. A block beats `allowing`.
         ///   - makeContext: Makes a new context for each `apply`, or `nil` for the container's own.
         public init(
             _ container: NSPersistentContainer,
             as name: String? = nil,
+            allowing: [String: String]? = nil,
+            blocking: [String: String]? = nil,
             writingWith makeContext: (@Sendable () -> NSManagedObjectContext)? = nil
         ) {
             self.name = name ?? container.name
             coordinator = container.persistentStoreCoordinator
             viewContext = container.viewContext
+            rules = Rules(allowing: allowing, blocking: blocking)
             self.makeContext = makeContext ?? { container.newBackgroundContext() }
         }
 
@@ -39,15 +47,21 @@
         /// - Parameters:
         ///   - coordinator: The app's coordinator.
         ///   - name: What the command line calls the store.
+        ///   - allowing: Which objects an `apply` may write: a predicate for each entity, by name, with `"*"` for
+        ///     every entity that has none. `nil` allows every write, and an empty dictionary none.
+        ///   - blocking: Which objects an `apply` may not write, in the same form. A block beats `allowing`.
         ///   - makeContext: Makes a new context for each `apply`, or `nil` for a plain one.
         public init(
             _ coordinator: NSPersistentStoreCoordinator,
             as name: String,
+            allowing: [String: String]? = nil,
+            blocking: [String: String]? = nil,
             writingWith makeContext: (@Sendable () -> NSManagedObjectContext)? = nil
         ) {
             self.name = name
             self.coordinator = coordinator
             viewContext = nil
+            rules = Rules(allowing: allowing, blocking: blocking)
             self.makeContext = makeContext ?? { coordinator.newContext() }
         }
 
@@ -108,9 +122,12 @@
                 guard !context.hasChanges else {
                     throw Refusal("the context from `writingWith` already has unsaved changes; return a new context")
                 }
+                let restore = rules?.ready(context)
+                defer { restore?() }
                 do {
                     var changer = Changer(context: context, model: coordinator.managedObjectModel)
                     let applied = try changer.make(changes)
+                    try rules?.check(context, model: coordinator.managedObjectModel)
                     try context.save()
                     return applied
                 } catch {

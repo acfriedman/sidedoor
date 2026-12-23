@@ -12,6 +12,9 @@ FOUNDATION_EXPORT NSPredicate *_Nullable SDRParsePredicate(NSString *format, NSE
 FOUNDATION_EXPORT NSArray<NSManagedObject *> *_Nullable SDRFetch(
     NSManagedObjectContext *context, NSFetchRequest *request, NSError **error);
 
+/// Says whether an object matches a predicate, which raises when the predicate names a key the object lacks.
+FOUNDATION_EXPORT BOOL SDRMatches(NSPredicate *predicate, NSManagedObject *object, NSError **error);
+
 /// Sets a value through the object's own accessor, which raises when the value's type is wrong.
 FOUNDATION_EXPORT BOOL SDRSetValue(
     NSManagedObject *object, id _Nullable value, NSString *key, NSError **error);

@@ -51,6 +51,45 @@ If the app's sync writes with a specially configured context, pass one, so chang
 Sidedoor.open(container, writingWith: { container.makeSyncContext() })
 ```
 
+## Limit what can be written
+
+Give `open` the objects that `apply` may write, the ones `apply` may not, or both, as predicates in the same
+format the command takes:
+
+```swift
+Sidedoor.open(
+    container,
+    allowing: ["*": "projectID == 42", "Tag": "TRUEPREDICATE"],
+    blocking: ["Invoice": "TRUEPREDICATE", "Task": "isLocked == YES"]
+)
+```
+
+`"*"` covers every entity that `allowing` doesn't name, and `"TRUEPREDICATE"` covers every object of an entity.
+Here an apply may write any tag, and anything else in project 42 except for invoices and locked tasks.
+
+The app checks every apply just before the save. When any object falls outside the rules, the whole apply is
+refused, with the object and the rule named:
+
+- **A block beats a rule that allows.** With `blocking` alone, everything else can be written.
+- **Without `"*"`, an entity that `allowing` doesn't name can't be written.** An empty `allowing` makes the store
+  read-only. A rule covers subentities; in `allowing`, a subentity's own rule takes over.
+- **An object has to match before the apply and after.** An apply can't edit an object until the object matches,
+  or move an object out of the rule's reach. An inserted object has to match as inserted. A block applies to an
+  object that matches at either time.
+- **Side effects count.** Deleting a list that cascades to its tasks needs a rule that allows each task.
+  Linking a task to a list writes only the task, unless the list keeps its tasks in order.
+- **A clash over a unique value is refused**, even when the app's merge policy would overwrite the other object.
+- **A rule that doesn't work allows nothing**, so a misspelled entity or key can't open the store up. An entity
+  without a `projectID` can't be written in the example, unless the entity gets a rule of its own. A `"*"` in
+  `blocking` works the same way but has no exceptions, so an entity without the key can't be written at all.
+
+`describe` prints the rules. Without `allowing` or `blocking`, every write is allowed.
+
+The rules bind the `sidedoor` command and nothing else. Fetches still read every object. The app's own code runs
+as usual, including anything the app does on hearing of a save, such as uploading the change. Whoever can edit
+the app's source or open the store's file directly can get around the rules. A rule that follows a relationship,
+such as `list.name == 'Test'`, is only as strict as the rule for the entity at the other end.
+
 ## Use
 
 ```bash
@@ -93,7 +132,9 @@ Put a note like this one in the app's agent instructions:
 
 ```markdown
 To test how a screen reacts to data, use `sidedoor` (run `sidedoor help` first) instead of creating the data
-through the UI. The app must be running in the foreground of a simulator. SIDEDOOR_APP is com.example.app.
+through the UI. The app must be running in the foreground of a simulator. SIDEDOOR_APP is com.example.app. The app's rules
+limit what `apply` may write, and `sidedoor describe` lists the rules. If an apply is refused, choose data the
+rules allow; don't change the rules.
 ```
 
 ## Limits

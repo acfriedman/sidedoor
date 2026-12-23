@@ -32,6 +32,10 @@
         /// When `false`, screens change only if the app merges saves in its own code. The value is `nil` for a
         /// store opened from a coordinator, where only the app knows its contexts.
         public var viewContextMergesSaves: Bool?
+        /// Which objects an apply may write: a predicate for each entity, or `nil` when every write is allowed.
+        public var allowing: [String: String]?
+        /// Which objects an apply may not write, whatever `allowing` says, or `nil` for none.
+        public var blocking: [String: String]?
 
         /// Creates an overview.
         ///
@@ -40,11 +44,22 @@
         ///   - entities: Every entity, by name.
         ///   - files: Where the store's files are.
         ///   - viewContextMergesSaves: Whether the view context merges other contexts' saves by itself.
-        public init(name: String, entities: [Entity], files: [String], viewContextMergesSaves: Bool?) {
+        ///   - allowing: Which objects an apply may write, or `nil` when every write is allowed.
+        ///   - blocking: Which objects an apply may not write, or `nil` for none.
+        public init(
+            name: String,
+            entities: [Entity],
+            files: [String],
+            viewContextMergesSaves: Bool?,
+            allowing: [String: String]?,
+            blocking: [String: String]?
+        ) {
             self.name = name
             self.entities = entities
             self.files = files
             self.viewContextMergesSaves = viewContextMergesSaves
+            self.allowing = allowing
+            self.blocking = blocking
         }
     }
 

@@ -23,7 +23,9 @@
                 name: name,
                 entities: entities,
                 files: coordinator.persistentStores.compactMap(\.url?.path),
-                viewContextMergesSaves: view?.perform { view?.automaticallyMergesChangesFromParent }
+                viewContextMergesSaves: view?.perform { view?.automaticallyMergesChangesFromParent },
+                allowing: rules?.allowing,
+                blocking: rules?.blocking
             )
         }
 
